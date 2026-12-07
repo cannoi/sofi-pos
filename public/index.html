@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="vi" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sofi POS - Quản lý bán hàng cửa hàng nhỏ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>.paf-made-by{position:fixed;right:8px;bottom:8px;width:min(72px,12vw);max-width:12vw;height:auto;object-fit:contain;opacity:.5;background:transparent;padding:0;border:0;box-shadow:none;filter:none;pointer-events:none;z-index:30}</style></head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-blue-600 text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <div class="bg-white text-blue-600 p-2 rounded-lg font-bold text-xl shadow">
+          <i class="fa-solid fa-cash-register"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight" data-i18n="app_title">Sofi POS</h1>
+          <p class="text-xs text-blue-100" data-i18n="app_subtitle">Hệ thống bán hàng đơn giản cho cửa hàng nhỏ</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3 mt-2 sm:mt-0">
+        <div class="flex bg-blue-700 rounded-lg p-1">
+          <button onclick="switchLang('vi')" id="lang-vi" class="px-3 py-1 text-xs rounded-md bg-white text-blue-700 font-semibold shadow">Tiếng Việt</button>
+          <button onclick="switchLang('en')" id="lang-en" class="px-3 py-1 text-xs rounded-md text-white hover:bg-blue-600">English</button>
+        </div>
+        <div class="text-xs bg-blue-800 px-3 py-1.5 rounded-lg flex items-center space-x-1">
+          <i class="fa-solid fa-clock"></i>
+          <span id="current-time">--:--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 flex space-x-1 overflow-x-auto">
+      <button onclick="switchTab('pos')" id="tab-pos" class="tab-btn active px-4 py-3 text-sm font-medium border-b-2 border-blue-600 text-blue-600 flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-cart-shopping"></i>
+        <span data-i18n="tab_pos">Bán hàng (POS)</span>
+      </button>
+      <button onclick="switchTab('products')" id="tab-products" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-blue-600 flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-boxes-stacked"></i>
+        <span data-i18n="tab_products">Sản phẩm & Kho</span>
+      </button>
+      <button onclick="switchTab('orders')" id="tab-orders" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-blue-600 flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-receipt"></i>
+        <span data-i18n="tab_orders">Lịch sử đơn hàng</span>
+      </button>
+      <button onclick="switchTab('reports')" id="tab-reports" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-blue-600 flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-chart-line"></i>
+        <span data-i18n="tab_reports">Báo cáo doanh thu</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4">
+    <!-- TAB 1: POS -->
+    <section id="section-pos" class="tab-content grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Product Catalog & Search -->
+      <div class="lg:col-span-7 flex flex-col space-y-4">
+        <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+            <input type="text" id="pos-search" name="pos-search" oninput="filterPosProducts()" placeholder="Tìm kiếm sản phẩm..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <select id="pos-category" onchange="filterPosProducts()" class="px-4 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="" data-i18n="all_categories">Tất cả danh mục</option>
+          </select>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto max-h-[calc(100vh-260px)] p-1">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Cart & Checkout Panel -->
+      <div class="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col h-[calc(100vh-170px)]">
+        <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+          <h2 class="font-bold text-slate-700 flex items-center space-x-2">
+            <i class="fa-solid fa-basket-shopping text-blue-600"></i>
+            <span data-i18n="current_cart">Giỏ hàng hiện tại</span>
+          </h2>
+          <button onclick="clearCart()" class="text-xs text-red-600 hover:text-red-800 font-medium" data-i18n="clear_cart">Xóa giỏ</button>
+        </div>
+
+        <!-- Cart Items List -->
+        <div id="cart-items-list" class="flex-1 overflow-y-auto p-4 space-y-3 divide-y divide-slate-100">
+          <!-- Empty state -->
+          <div class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-cart-arrow-down text-4xl mb-2"></i>
+            <p data-i18n="empty_cart">Chưa có sản phẩm trong giỏ</p>
+          </div>
+        </div>
+
+        <!-- Checkout Summary -->
+        <div class="p-4 bg-slate-50 border-t border-slate-200 rounded-b-xl space-y-3">
+          <div class="flex justify-between text-sm">
+            <span class="text-slate-600" data-i18n="subtotal">Tổng tiền hàng:</span>
+            <span id="cart-subtotal" class="font-semibold">0 đ</span>
+          </div>
+          <div class="flex justify-between text-lg font-bold text-blue-600">
+            <span data-i18n="total_payment">Khách cần trả:</span>
+            <span id="cart-total">0 đ</span>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex space-x-2">
+              <input type="number" id="customer-paid" name="customer-paid" oninput="calcChange()" placeholder="Tiền khách đưa" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="flex justify-between text-xs text-slate-600 px-1">
+              <span data-i18n="change_money">Tiền thừa trả khách:</span>
+              <span id="customer-change" class="font-semibold text-slate-800">0 đ</span>
+            </div>
+          </div>
+
+          <button onclick="checkoutOrder()" id="checkout-btn" disabled class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-semibold py-3 rounded-lg shadow transition flex items-center justify-center space-x-2">
+            <i class="fa-solid fa-check-to-slot"></i>
+            <span data-i18n="pay_btn">Thanh toán & In đơn</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRODUCTS & INVENTORY -->
+    <section id="section-products" class="tab-content hidden space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="relative flex-1 w-full sm:max-w-md">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-slate-400"></i>
+          <input type="text" id="prod-search" oninput="renderProductsTable()" placeholder="Tìm sản phẩm trong kho..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <button onclick="openProductModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg shadow flex items-center space-x-2">
+          <i class="fa-solid fa-plus"></i>
+          <span data-i18n="add_product_btn">Thêm sản phẩm mới</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
+                <th class="p-3" data-i18n="th_name">Tên sản phẩm</th>
+                <th class="p-3" data-i18n="th_category">Danh mục</th>
+                <th class="p-3" data-i18n="th_price">Giá bán (đ)</th>
+                <th class="p-3" data-i18n="th_stock">Tồn kho</th>
+                <th class="p-3 text-right" data-i18n="th_action">Hành động</th>
+              </tr>
+            </thead>
+            <tbody id="products-table-body" class="divide-y divide-slate-200 text-sm">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ORDERS HISTORY -->
+    <section id="section-orders" class="tab-content hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
+        <h2 class="font-bold text-slate-700 text-lg" data-i18n="orders_history_title">Lịch sử giao dịch</h2>
+        <button onclick="loadOrders()" class="px-3 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 flex items-center space-x-1">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span data-i18n="refresh">Làm mới</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase font-semibold border-b border-slate-200">
+                <th class="p-3" data-i18n="th_order_id">Mã đơn</th>
+                <th class="p-3" data-i18n="th_time">Thời gian</th>
+                <th class="p-3" data-i18n="th_items_count">Sản phẩm</th>
+                <th class="p-3" data-i18n="th_total_money">Tổng tiền</th>
+                <th class="p-3 text-right" data-i18n="th_detail">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody id="orders-table-body" class="divide-y divide-slate-200 text-sm">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: REPORTS -->
+    <section id="section-reports" class="tab-content hidden space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center space-x-4">
+          <div class="bg-blue-100 text-blue-600 p-3 rounded-xl text-2xl"><i class="fa-solid fa-wallet"></i></div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="report_today_revenue">Doanh thu hôm nay</p>
+            <h3 id="report-today-rev" class="text-xl font-bold text-slate-800">0 đ</h3>
+          </div>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center space-x-4">
+          <div class="bg-emerald-100 text-emerald-600 p-3 rounded-xl text-2xl"><i class="fa-solid fa-receipt"></i></div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="report_today_orders">Tổng đơn hôm nay</p>
+            <h3 id="report-today-count" class="text-xl font-bold text-slate-800">0</h3>
+          </div>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center space-x-4">
+          <div class="bg-amber-100 text-amber-600 p-3 rounded-xl text-2xl"><i class="fa-solid fa-boxes-stacked"></i></div>
+          <div>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="report_total_products">Sản phẩm trong kho</p>
+            <h3 id="report-total-prod" class="text-xl font-bold text-slate-800">0</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Daily Revenue Table -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-slate-700 text-lg flex items-center space-x-2">
+              <i class="fa-solid fa-calendar-day text-blue-600"></i>
+              <span>Doanh thu theo ngày</span>
+            </h3>
+          </div>
+          <div class="overflow-x-auto max-h-72">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="p-3">Ngày</th>
+                  <th class="p-3 text-center">Số đơn</th>
+                  <th class="p-3 text-right">Doanh thu</th>
+                </tr>
+              </thead>
+              <tbody id="report-daily-tbody" class="divide-y divide-slate-100">
+                <tr><td colspan="3" class="p-4 text-center text-slate-400">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Monthly Revenue Table -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-slate-700 text-lg flex items-center space-x-2">
+              <i class="fa-solid fa-calendar-days text-emerald-600"></i>
+              <span>Doanh thu theo tháng</span>
+            </h3>
+          </div>
+          <div class="overflow-x-auto max-h-72">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="p-3">Tháng</th>
+                  <th class="p-3 text-center">Số đơn</th>
+                  <th class="p-3 text-right">Doanh thu</th>
+                </tr>
+              </thead>
+              <tbody id="report-monthly-tbody" class="divide-y divide-slate-100">
+                <tr><td colspan="3" class="p-4 text-center text-slate-400">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Modal -->
+  <div id="product-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="p-4 bg-slate-100 border-b border-slate-200 flex justify-between items-center">
+        <h3 id="modal-title" class="font-bold text-slate-700" data-i18n="modal_add_title">Thêm sản phẩm mới</h3>
+        <button onclick="closeProductModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="product-form" onsubmit="saveProduct(event)" class="p-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lbl_prod_name">Tên sản phẩm *</label>
+          <input type="text" id="p-name" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lbl_prod_price">Giá bán (đ) *</label>
+            <input type="number" id="p-price" required min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lbl_prod_stock">Tồn kho *</label>
+            <input type="number" id="p-stock" required min="0" value="10" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="lbl_prod_cat">Danh mục</label>
+          <input type="text" id="p-category" placeholder="Ví dụ: Đồ uống, Đồ ăn..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        </div>
+        <div class="flex space-x-2 pt-2">
+          <button type="button" onclick="closeProductModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-lg font-semibold text-sm" data-i18n="btn_cancel">Hủy</button>
+          <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-semibold text-sm" data-i18n="btn_save">Lưu sản phẩm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Receipt Modal -->
+  <div id="receipt-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden p-6 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-xl mb-2">
+          <i class="fa-solid fa-check"></i>
+        </div>
+        <h3 class="font-bold text-lg text-slate-800" data-i18n="receipt_success">Thanh toán thành công!</h3>
+        <p id="receipt-id" class="text-xs text-slate-500">Mã đơn: ORD-000000</p>
+      </div>
+      <div id="receipt-details" class="border-t border-b border-dashed border-slate-300 py-3 space-y-2 text-xs text-slate-600">
+        <!-- Receipt items -->
+      </div>
+      <button onclick="closeReceiptModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm" data-i18n="receipt_close">Hoàn tất đơn hàng</button>
+    </div>
+  </div>
+
+  <!-- Footer Badge -->
+  <footer class="py-3 text-center text-xs text-slate-400 border-t border-slate-200 mt-auto">
+    <span class="paf-made-by">Made with App Builder — Pi SoloHost</span>
+  </footer>
+
+  <!-- JavaScript App Logic -->
+    <script>
+    window.switchTab = function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('border-blue-600', 'text-blue-600', 'active');
+        el.classList.add('border-transparent', 'text-slate-600');
+      });
+      const targetSection = document.getElementById('section-' + tabId);
+      if (targetSection) targetSection.classList.remove('hidden');
+      const targetBtn = document.getElementById('tab-' + tabId);
+      if (targetBtn) {
+        targetBtn.classList.remove('border-transparent', 'text-slate-600');
+        targetBtn.classList.add('border-blue-600', 'text-blue-600', 'active');
+      }
+      if (tabId === 'products') renderProductsTable();
+      if (tabId === 'orders') loadOrders();
+      if (tabId === 'reports') updateReports();
+    }
+
+    let products = [];
+    let orders = [];
+    let cart = [];
+    let currentLang = 'vi';
+
+    const translations = {
+      vi: {
+        app_title: "Sofi POS",
+        app_subtitle: "Hệ thống bán hàng đơn giản cho cửa hàng nhỏ",
+        tab_pos: "Bán hàng (POS)",
+        tab_products: "Sản phẩm & Kho",
+        tab_orders: "Lịch sử đơn hàng",
+        tab_reports: "Báo cáo doanh thu",
+        all_categories: "Tất cả danh mục",
+        current_cart: "Giỏ hàng hiện tại",
+        clear_cart: "Xóa giỏ",
+        empty_cart: "Chưa có sản phẩm trong giỏ",
+        subtotal: "Tổng tiền hàng:",
+        total_payment: "Khách cần trả:",
+        change_money: "Tiền thừa trả khách:",
+        pay_btn: "Thanh toán & In đơn",
+        add_product_btn: "Thêm sản phẩm mới",
+        th_name: "Tên sản phẩm",
+        th_category: "Danh mục",
+        th_price: "Giá bán (đ)",
+        th_stock: "Tồn kho",
+        th_action: "Hành động",
+        orders_history_title: "Lịch sử giao dịch",
+        refresh: "Làm mới",
+        th_order_id: "Mã đơn",
+        th_time: "Thời gian",
+        th_items_count: "Sản phẩm",
+        th_total_money: "Tổng tiền",
+        th_detail: "Chi tiết",
+        report_today_revenue: "Doanh thu hôm nay",
+        report_today_orders: "Tổng đơn hôm nay",
+        report_total_products: "Sản phẩm trong kho",
+        report_recent_summary: "Tổng quan kinh doanh",
+        report_desc: "Số liệu thống kê được cập nhật tự động từ các giao dịch thanh toán thành công trên hệ thống POS.",
+        modal_add_title: "Thêm sản phẩm mới",
+        lbl_prod_name: "Tên sản phẩm *",
+        lbl_prod_price: "Giá bán (đ) *",
+        lbl_prod_stock: "Tồn kho *",
+        lbl_prod_cat: "Danh mục",
+        btn_cancel: "Hủy",
+        btn_save: "Lưu sản phẩm",
+        receipt_success: "Thanh toán thành công!",
+        receipt_close: "Hoàn tất đơn hàng"
+      },
+      en: {
+        app_title: "Sofi POS",
+        app_subtitle: "Simple Point of Sale for Small Shops",
+        tab_pos: "POS Sales",
+        tab_products: "Products & Inventory",
+        tab_orders: "Order History",
+        tab_reports: "Sales Reports",
+        all_categories: "All Categories",
+        current_cart: "Current Cart",
+        clear_cart: "Clear Cart",
+        empty_cart: "Cart is empty",
+        subtotal: "Subtotal:",
+        total_payment: "Total to pay:",
+        change_money: "Change due:",
+        pay_btn: "Checkout & Print",
+        add_product_btn: "Add New Product",
+        th_name: "Product Name",
+        th_category: "Category",
+        th_price: "Price (VND)",
+        th_stock: "Stock",
+        th_action: "Action",
+        orders_history_title: "Transaction History",
+        refresh: "Refresh",
+        th_order_id: "Order ID",
+        th_time: "Time",
+        th_items_count: "Items",
+        th_total_money: "Total",
+        th_detail: "Detail",
+        report_today_revenue: "Today's Revenue",
+        report_today_orders: "Today's Orders",
+        report_total_products: "Total Products",
+        report_recent_summary: "Business Overview",
+        report_desc: "Statistics are updated automatically from successful POS transactions.",
+        modal_add_title: "Add New Product",
+        lbl_prod_name: "Product Name *",
+        lbl_prod_price: "Price *",
+        lbl_prod_stock: "Stock *",
+        lbl_prod_cat: "Category",
+        btn_cancel: "Cancel",
+        btn_save: "Save Product",
+        receipt_success: "Payment Successful!",
+        receipt_close: "Complete Order"
+      }
+    };
+
+    function switchLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.getElementById('lang-vi').className = lang === 'vi' ? 'px-3 py-1 text-xs rounded-md bg-white text-blue-700 font-semibold shadow' : 'px-3 py-1 text-xs rounded-md text-white hover:bg-blue-600';
+      document.getElementById('lang-en').className = lang === 'en' ? 'px-3 py-1 text-xs rounded-md bg-white text-blue-700 font-semibold shadow' : 'px-3 py-1 text-xs rounded-md text-white hover:bg-blue-600';
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (translations[lang][key]) {
+          el.textContent = translations[lang][key];
+        }
+      });
+
+      const posSearch = document.getElementById('pos-search');
+      if (posSearch) posSearch.placeholder = lang === 'vi' ? 'Tìm kiếm sản phẩm...' : 'Search products...';
+      const prodSearch = document.getElementById('prod-search');
+      if (prodSearch) prodSearch.placeholder = lang === 'vi' ? 'Tìm sản phẩm trong kho...' : 'Search inventory...';
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('current-time').textContent = now.toLocaleTimeString();
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-blue-600', 'text-blue-600');
+        btn.classList.add('border-transparent', 'text-slate-600');
+      });
+
+      document.getElementById('section-' + tabId).classList.remove('hidden');
+      const activeBtn = document.getElementById('tab-' + tabId);
+      activeBtn.classList.add('border-blue-600', 'text-blue-600');
+      activeBtn.classList.remove('border-transparent', 'text-slate-600');
+
+      if (tabId === 'reports') updateReports();
+    }
+
+    async function loadData() {
+      try {
+        const [pRes, oRes] = await Promise.all([
+          fetch('/api/products'),
+          fetch('/api/orders')
+        ]);
+        products = await pRes.json();
+        orders = await oRes.json();
+        populateCategories();
+        renderPosProducts();
+        renderProductsTable();
+        renderOrdersTable();
+        updateReports();
+      } catch (e) {
+        console.error('Failed to load data', e);
+      }
+    }
+
+    function populateCategories() {
+      const select = document.getElementById('pos-category');
+      const categories = [...new Set(products.map(p => p.category || 'Khác'))];
+      let html = `<option value="" data-i18n="all_categories">${translations[currentLang].all_categories}</option>`;
+      categories.forEach(cat => {
+        html += `<option value="${cat}">${cat}</option>`;
+      });
+      select.innerHTML = html;
+    }
+
+    function renderPosProducts() {
+      const search = document.getElementById('pos-search').value.toLowerCase();
+      const catFilter = document.getElementById('pos-category').value;
+      const grid = document.getElementById('pos-product-grid');
+
+      const filtered = products.filter(p => {
+        const matchName = p.name.toLowerCase().includes(search);
+        const matchCat = !catFilter || (p.category || 'Khác') === catFilter;
+        return matchName && matchCat;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-sm">Không tìm thấy sản phẩm phù hợp</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => `
+        <div onclick="addToCart('${p.id}')" class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm hover:border-blue-500 hover:shadow cursor-pointer transition flex flex-col justify-between">
+          <div>
+            <span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">${p.category || 'Khác'}</span>
+            <h4 class="font-bold text-slate-800 text-sm mt-1 line-clamp-2">${p.name}</h4>
+          </div>
+          <div class="mt-3 flex justify-between items-end">
+            <div>
+              <p class="text-blue-600 font-bold text-sm">${p.price.toLocaleString()} đ</p>
+              <p class="text-[11px] text-slate-400">Kho: ${p.stock}</p>
+            </div>
+            <div class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center">
+              <i class="fa-solid fa-plus text-xs"></i>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterPosProducts() {
+      renderPosProducts();
+    }
+
+    function addToCart(id) {
+      const prod = products.find(p => p.id === id);
+      if (!prod || prod.stock <= 0) return;
+
+      const existing = cart.find(item => item.id === id);
+      if (existing) {
+        if (existing.quantity < prod.stock) {
+          existing.quantity++;
+        }
+      } else {
+        cart.push({
+          id: prod.id,
+          name: prod.name,
+          price: prod.price,
+          quantity: 1
+        });
+      }
+      renderCart();
+    }
+
+    function updateQuantity(id, delta) {
+      const item = cart.find(i => i.id === id);
+      const prod = products.find(p => p.id === id);
+      if (!item) return;
+
+      item.quantity += delta;
+      if (item.quantity <= 0) {
+        cart = cart.filter(i => i.id !== id);
+      } else if (prod && item.quantity > prod.stock) {
+        item.quantity = prod.stock;
+      }
+      renderCart();
+    }
+
+    function removeFromCart(id) {
+      cart = cart.filter(i => i.id !== id);
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+    }
+
+    function renderCart() {
+      const list = document.getElementById('cart-items-list');
+      const checkoutBtn = document.getElementById('checkout-btn');
+
+      if (cart.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-cart-arrow-down text-4xl mb-2"></i>
+            <p data-i18n="empty_cart">${translations[currentLang].empty_cart}</p>
+          </div>
+        `;
+        document.getElementById('cart-subtotal').textContent = '0 đ';
+        document.getElementById('cart-total').textContent = '0 đ';
+        document.getElementById('customer-change').textContent = '0 đ';
+        checkoutBtn.disabled = true;
+        return;
+      }
+
+      checkoutBtn.disabled = false;
+      let subtotal = 0;
+
+      list.innerHTML = cart.map(item => {
+        const itemTotal = item.price * item.quantity;
+        subtotal += itemTotal;
+        return `
+          <div class="py-2.5 flex justify-between items-center">
+            <div class="flex-1 pr-2">
+              <h5 class="text-sm font-bold text-slate-800">${item.name}</h5>
+              <p class="text-xs text-slate-500">${item.price.toLocaleString()} đ</p>
+            </div>
+            <div class="flex items-center space-x-2">
+              <div class="flex items-center border border-slate-200 rounded">
+                <button onclick="updateQuantity('${item.id}', -1)" class="px-2 py-0.5 text-slate-600 hover:bg-slate-100"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                <span class="px-2 text-xs font-semibold">${item.quantity}</span>
+                <button onclick="updateQuantity('${item.id}', 1)" class="px-2 py-0.5 text-slate-600 hover:bg-slate-100"><i class="fa-solid fa-plus text-[10px]"></i></button>
+              </div>
+              <button onclick="removeFromCart('${item.id}')" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash text-xs"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cart-subtotal').textContent = subtotal.toLocaleString() + ' đ';
+      document.getElementById('cart-total').textContent = subtotal.toLocaleString() + ' đ';
+      calcChange();
+    }
+
+    function calcChange() {
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const paidInput = document.getElementById('customer-paid').value;
+      const paid = Number(paidInput) || 0;
+      const change = paid - subtotal;
+
+      const changeEl = document.getElementById('customer-change');
+      if (change >= 0) {
+        changeEl.textContent = change.toLocaleString() + ' đ';
+        changeEl.className = 'font-semibold text-emerald-600';
+      } else {
+        changeEl.textContent = 'Thiếu ' + Math.abs(change).toLocaleString() + ' đ';
+        changeEl.className = 'font-semibold text-red-600';
+      }
+    }
+
+    async function checkoutOrder() {
+      const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+      const paid = Number(document.getElementById('customer-paid').value) || subtotal;
+      const change = paid - subtotal;
+
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: cart,
+            total: subtotal,
+            customerPaid: paid,
+            change: change >= 0 ? change : 0
+          })
+        });
+
+        if (res.ok) {
+          const order = await res.json();
+          showReceipt(order);
+          cart = [];
+          document.getElementById('customer-paid').value = '';
+          renderCart();
+          loadData();
+        } else {
+          alert('Lỗi thanh toán');
+        }
+      } catch (e) {
+        console.error(e);
+        alert('Lỗi kết nối khi thanh toán');
+      }
+    }
+
+    function showReceipt(order) {
+      document.getElementById('receipt-id').textContent = 'Mã đơn: ' + order.id;
+      const details = document.getElementById('receipt-details');
+      details.innerHTML = order.items.map(i => `
+        <div class="flex justify-between">
+          <span>${i.name} x${i.quantity}</span>
+          <span>${(i.price * i.quantity).toLocaleString()} đ</span>
+        </div>
+      `).join('') + `
+        <div class="pt-2 border-t border-slate-200 flex justify-between font-bold text-slate-800">
+          <span>Tổng tiền:</span>
+          <span>${order.total.toLocaleString()} đ</span>
+        </div>
+        <div class="flex justify-between text-slate-600">
+          <span>Khách đưa:</span>
+          <span>${order.customerPaid.toLocaleString()} đ</span>
+        </div>
+        <div class="flex justify-between text-slate-600">
+          <span>Tiền thừa:</span>
+          <span>${order.change.toLocaleString()} đ</span>
+        </div>
+      `;
+
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    // Products management
+    function renderProductsTable() {
+      const search = document.getElementById('prod-search').value.toLowerCase();
+      const tbody = document.getElementById('products-table-body');
+
+      const filtered = products.filter(p => p.name.toLowerCase().includes(search) || (p.category && p.category.toLowerCase().includes(search)));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">Không có sản phẩm nào trong kho</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 font-semibold text-slate-800">${p.name}</td>
+          <td class="p-3"><span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs">${p.category || 'Khác'}</span></td>
+          <td class="p-3 font-medium text-blue-600">${p.price.toLocaleString()} đ</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded text-xs ${p.stock > 10 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${p.stock}</span></td>
+          <td class="p-3 text-right">
+            <button onclick="deleteProduct('${p.id}')" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openProductModal() {
+      document.getElementById('product-form').reset();
+      document.getElementById('product-modal').classList.remove('hidden');
+    }
+
+    function closeProductModal() {
+      document.getElementById('product-modal').classList.add('hidden');
+    }
+
+    async function saveProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById('p-name').value;
+      const price = document.getElementById('p-price').value;
+      const stock = document.getElementById('p-stock').value;
+      const category = document.getElementById('p-category').value;
+
+      try {
+        const res = await fetch('/api/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, price, stock, category })
+        });
+        if (res.ok) {
+          closeProductModal();
+          loadData();
+        } else {
+          alert('Không thể lưu sản phẩm');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('Lỗi kết nối');
+      }
+    }
+
+    async function deleteProduct(id) {
+      if (!confirm('Bạn có chắc muốn xóa sản phẩm này?')) return;
+      try {
+        await fetch('/api/products/' + id, { method: 'DELETE' });
+        loadData();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderOrdersTable() {
+      const tbody = document.getElementById('orders-table-body');
+      if (orders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">Chưa có giao dịch nào</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = orders.map(o => {
+        const dateStr = new Date(o.date).toLocaleString();
+        const totalItems = o.items.reduce((s, i) => s + i.quantity, 0);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-semibold text-blue-600">${o.id}</td>
+            <td class="p-3 text-slate-500 text-xs">${dateStr}</td>
+            <td class="p-3">${totalItems} sản phẩm</td>
+            <td class="p-3 font-bold text-slate-800">${o.total.toLocaleString()} đ</td>
+            <td class="p-3 text-right">
+              <button onclick="showReceipt(${JSON.stringify(o).replace(/"/g, '&quot;')})" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded">Xem</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function loadOrders() {
+      loadData();
+    }
+
+    async function updateReports() {
+      const today = new Date().toDateString();
+      const todayOrders = orders.filter(o => new Date(o.date).toDateString() === today);
+      const todayRev = todayOrders.reduce((s, o) => s + o.total, 0);
+
+      document.getElementById('report-today-rev').textContent = todayRev.toLocaleString() + ' đ';
+      document.getElementById('report-today-count').textContent = todayOrders.length;
+      const productsEl = document.getElementById('report-total-prod');
+      if (productsEl) {
+        productsEl.textContent = (typeof products !== 'undefined' ? products.length : 0);
+      }
+
+      try {
+        const res = await fetch('/api/reports/revenue');
+        const data = await res.json();
+        
+        const dailyTbody = document.getElementById('report-daily-tbody');
+        if (data.daily && data.daily.length > 0) {
+          dailyTbody.innerHTML = data.daily.map(d => `
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-medium text-slate-700">${d.date}</td>
+              <td class="p-3 text-center font-semibold text-slate-600">${d.count}</td>
+              <td class="p-3 text-right font-bold text-blue-600">${Number(d.revenue).toLocaleString()} đ</td>
+            </tr>
+          `).join('');
+        } else {
+          dailyTbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-slate-400">Chưa có dữ liệu doanh thu ngày</td></tr>';
+        }
+
+        const monthlyTbody = document.getElementById('report-monthly-tbody');
+        if (data.monthly && data.monthly.length > 0) {
+          monthlyTbody.innerHTML = data.monthly.map(m => `
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-medium text-slate-700">${m.month}</td>
+              <td class="p-3 text-center font-semibold text-slate-600">${m.count}</td>
+              <td class="p-3 text-right font-bold text-emerald-600">${Number(m.revenue).toLocaleString()} đ</td>
+            </tr>
+          `).join('');
+        } else {
+          monthlyTbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-slate-400">Chưa có dữ liệu doanh thu tháng</td></tr>';
+        }
+      } catch (e) {
+        console.error('Failed to load revenue report details', e);
+      }
+    }
+
+    // Initial load
+    loadData();
+  </script>
+<img class="paf-made-by" src="/made-by.png" alt="Made with App Builder — Pi SoloHost" onerror="this.onerror=null;this.style.display='none'"></body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "sofi-pos",
+  "version": "1.0.0",
+  "description": "Sofi POS - Quản lý bán hàng cửa hàng nhỏ",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/app.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "supertest": "^6.3.4"
+  }
+}
